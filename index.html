@@ -327,7 +327,7 @@ details.howto summary{font-weight:900;font-size:15px;color:#173a6e;cursor:pointe
       </div>
       <details class="howto">
         <summary>📖 遊び方</summary>
-        <b>目的</b>：BOT戦は右があなたの城。通信対戦はホストが右の城・ゲストが左の城で、両方の画面とも同じ向きに見えるよ。🔵青い城・青いリング・青い名前プレートがあなたのキャラ、🔴赤い城・赤いリングのモンスターがあいてのキャラ。ユニットは自動で進んで戦うよ。
+        <b>目的</b>：いつも右があなたの青い城、左があいての赤い城だよ。通信対戦ではお互いの画面で反転して見えるから、どっちも「右の自分の城から左へ攻める」形になるよ。🔵青い城・青いリング・青い名前プレートがあなたのキャラ、🔴赤い城・赤いリングのモンスターがあいてのキャラ。ユニットは自動で進んで戦うよ。
         あいての城のHPを0にしたら勝ち。時間切れは城HPの割合が多い方の勝ち。<br>
         <b>お金</b>：時間でたまり、敵を倒すとボーナス。👛財布UPで上限と収入がアップ。
         序盤に財布を育てると後半に大型を連打できるけど、その間前線が薄くなるよ。<br>
@@ -348,7 +348,7 @@ details.howto summary{font-weight:900;font-size:15px;color:#173a6e;cursor:pointe
     <div class="sheet" style="text-align:left">
       <h2 style="font-size:26px;text-align:center">📖 遊び方</h2>
       <div class="sub" style="color:#334155;font-weight:600">
-        BOT戦は右があなたの城。通信対戦はホストが右・ゲストが左の城で、両画面とも同じ向き。<br>
+        いつも右があなたの青い城、左があいての赤い城。通信対戦ではお互いの画面で反転して見えるよ。<br>
         🔵青い城・青いリング・青い名前プレート＝あなたのキャラ。🔴赤い城・赤いリングのモンスター＝あいてのキャラ（役割と強さは同じ）。<br>
         💰お金は時間でたまり、敵を倒すとボーナス。👛財布UPで上限と収入アップ。<br>
         ⚔️安いサポートをたくさん出して支え、ためて⭐メイン6人で押し切ろう。壁役を前に、遠距離・範囲を後ろに。<br>
@@ -1342,17 +1342,17 @@ function buildUnitButtons(){
   });
 }
 function updateHudNames(){
-  /* 左=side1の城 / 右=side0の城。🔵あなた / 🔴あいて を自分視点で表示 */
+  /* 反転表示なのでHUDも常に 左=🔴あいて / 右=🔵あなた */
   function foeLabel(side){
     var ace=sides[side]?sides[side].ace:-1;
     return "🔴"+(ace>=0?ENEMY[ace].name+"の城":"あいての城");
   }
-  $("nameL").textContent=(mySide===1?"🔵 あなたの城（左）":foeLabel(1));
-  $("nameR").textContent=(mySide===0?"🔵 あなたの城（右）":foeLabel(0));
-  $("hudL").classList.toggle("mine",mySide===1);
-  $("hudL").classList.toggle("foe",mySide!==1);
-  $("hudR").classList.toggle("mine",mySide===0);
-  $("hudR").classList.toggle("foe",mySide!==0);
+  $("nameL").textContent=foeLabel(1-mySide);
+  $("nameR").textContent="🔵 あなたの城（右）";
+  $("hudL").classList.toggle("mine",false);
+  $("hudL").classList.toggle("foe",true);
+  $("hudR").classList.toggle("mine",true);
+  $("hudR").classList.toggle("foe",false);
 }
 function fmtTime(sec){
   sec=Math.max(0,Math.ceil(sec));
@@ -1360,7 +1360,8 @@ function fmtTime(sec){
 }
 function updateHud(){
   if(!sides.length)return;
-  var left=sides[1],right=sides[0];
+  var left=sides[1-mySide],right=sides[mySide];   /* 左=あいて / 右=あなた（反転表示） */
+  if(!left||!right)return;
   $("hpFillL").style.width=clamp(left.castle/left.castleMax*100,0,100)+"%";
   $("hpFillR").style.width=clamp(right.castle/right.castleMax*100,0,100)+"%";
   $("hpNumL").textContent=Math.ceil(left.castle)+"/"+left.castleMax;
@@ -1467,7 +1468,11 @@ function layout(){
   groundY=VH-deckH-VH*.05;
   scaleX=VW/100;
 }
-function viewX(x){return 100-x;}   /* 両画面とも同じ向き: side0=右の城 / side1=左の城 */
+/* 自分視点で反転表示: いつも自分の城が右、あいての城が左（にゃんこ大戦争方式）。
+   ワールド座標は共通のまま、画面への変換だけを mySide で切り替えるので
+   ホスト（side0）もゲスト（side1）も「右の青い城から左へ攻める」見え方になる。 */
+function viewX(x){return mySide===1?x:100-x;}
+function screenDir(side){return side===mySide?-1:1;}  /* 画面上の進行方向: 自分=左へ / あいて=右へ */
 function sx(x){return viewX(x)*scaleX+shakeX;}
 function sy(y){return groundY-y*(VH/26)+shakeY;}
 function unitPx(){return clamp(VH*.165,46,92);}   /* ユニットの高さpx基準 */
@@ -1573,7 +1578,7 @@ function drawCastle(side,now){
     var ch=Math.min(clamp(VH*.6,180,360),groundY-44),cw=ch*castleImg.width/castleImg.height;
     ctx.save();
     if(hurt)ctx.filter="brightness(1.35) saturate(1.5)";
-    if(side===0){ctx.translate(cx,0);ctx.scale(-1,1);ctx.translate(-cx,0);}
+    if(isMine){ctx.translate(cx,0);ctx.scale(-1,1);ctx.translate(-cx,0);}  /* 右の自分の城は中央向きに反転 */
     ctx.drawImage(castleImg,cx-cw/2,baseY-ch+8,cw,ch);
     ctx.restore();
     /* 城主の顔メダリオン */
@@ -1655,7 +1660,7 @@ function drawCastle(side,now){
   ctx.strokeStyle="#5b4226";ctx.lineWidth=3;
   ctx.beginPath();ctx.moveTo(cx,topY+h*.12);ctx.lineTo(cx,topY-h*.06);ctx.stroke();
   ctx.fillStyle=isMine?"#3b82f6":"#ef4444";
-  var fdir=side===0?-1:1;
+  var fdir=screenDir(side);
   ctx.beginPath();ctx.moveTo(cx,topY-h*.06);
   ctx.quadraticCurveTo(cx+fdir*w*.2,topY-h*.045+flagWave,cx+fdir*w*.34,topY-h*.02+flagWave);
   ctx.quadraticCurveTo(cx+fdir*w*.18,topY+h*.005+flagWave,cx,topY+h*.02);
@@ -1688,7 +1693,7 @@ function drawCastle(side,now){
   ctx.beginPath();ctx.arc(cx-doorW*.14,baseY-doorH*.45,3.4,0,6.3);
   ctx.arc(cx+doorW*.14,baseY-doorH*.45,3.4,0,6.3);ctx.fill();
   /* 大砲（正面側） */
-  var cannonDir=side===0?-1:1;
+  var cannonDir=screenDir(side);
   var canX=cx+cannonDir*w*.42,canY=topY+h*.4;
   ctx.save();ctx.translate(canX,canY);
   ctx.rotate(cannonDir*-.32);
@@ -1885,7 +1890,7 @@ function drawUnit(unit,now){
   var u=UNITS[unit.ui];
   var isMine=isMineSide(unit.side);
   var skin=isMine?u:ENEMY[unit.ui];       /* 自分=メイン6人+サポート / あいて=モンスター */
-  var dir=unit.side===0?-1:1;
+  var dir=screenDir(unit.side);   /* 自分のキャラは右→左、あいては左→右に進んで見える */
   var x=sx(unit.x);
   var laneY=unit.lane*VH*.03;
   var baseY=groundY+VH*.028+laneY-((unit.leapY||0)+(unit.deadY||0)+(unit.kbY||0))*(VH/26);
@@ -2362,8 +2367,8 @@ function enterGuestMatch(mid){
   lastGuestEventSeq=0;guestResultShownFor=0;
   startMatch("guest",{time:NORMAL_TIME,
     side0:{castle:2800,money:320},side1:{castle:2800,money:320},
-    banner:"出撃！",bannerSub:"🔵あなたは左の青い城！🔴右の赤い城を落とせ！"});
-  $("modeLbl").textContent="🔗 通信対戦・🔵あなたは左の城";
+    banner:"出撃！",bannerSub:"🔵あなたは右の青い城！🔴左の赤い城を落とせ！"});
+  $("modeLbl").textContent="🔗 通信対戦・🔵あなたは右の城";
   send({t:"started",matchId:mid});
 }
 function guestAction(a,ui){
@@ -2414,7 +2419,7 @@ function refreshLobbyUI(){
   $("readyBtn").style.display=guest?"flex":"none";
   $("readyBtn").textContent=guestReady?"✋ 準備OK！ホストを待っています…":"✋ 準備OK！試合をはじめる";
   if(guest&&!guestReady)
-    $("waitMsg").textContent="部屋に入ったよ！あなたは左の城。「準備OK」を押すと試合が始まるよ。";
+    $("waitMsg").textContent="部屋に入ったよ！あなたは右の青い城。「準備OK」を押すと試合が始まるよ。";
   else if(!guest)
     $("waitMsg").textContent="⏳ あいてを待っています…あなたは右の城。相手がリンクを開くと自動で始まるよ。";
   renderTourneyLobby();
@@ -2677,7 +2682,9 @@ function frame(now){
 /* ---------------- debug / balance harness (no UI) ---------------- */
 window.CastleGame={
   state:function(){
-    return {mode:mode,phase:phase,timeLeft:timeLeft,elapsed:elapsed,
+    return {mode:mode,phase:phase,mySide:mySide,
+      castleScreenX:[viewX(castleX(0)),viewX(castleX(1))],
+      timeLeft:timeLeft,elapsed:elapsed,
       sides:sides.map(function(s){return {castle:s.castle,money:Math.floor(s.money),
         wallet:s.wallet,cannon:Math.floor(s.cannon)};}),
       units:units.filter(function(u){return !u.dead;}).length,
@@ -2690,7 +2697,7 @@ window.CastleGame={
     startTourneyMatch();
   },
   summon:function(ui){return trySummon(mySide,ui,true);},
-  viewAs:function(side){mySide=side;updateHudNames();},  /* 視点切替の検証用 */
+  viewAs:function(side){mySide=side;updateHudNames();updateHud();},  /* 視点切替の検証用 */
   wallet:function(){return tryWallet(mySide,true);},
   cannon:function(){return tryCannon(mySide,true);},
   /* BOT同士を高速で回して決着・押し引きを検証する */
@@ -2770,7 +2777,7 @@ if(invite){
     if(role==="guest"&&mode==="lobby"&&!autoReadyDone){
       autoReadyDone=true;guestReady=true;refreshLobbyUI();
       sendPresence();send({t:"join"});
-      $("waitMsg").textContent="✋ 部屋に入ったよ！あなたは左の城。ホストとつながると自動で試合が始まるよ…";
+      $("waitMsg").textContent="✋ 部屋に入ったよ！あなたは右の青い城。ホストとつながると自動で試合が始まるよ…";
     }
   },650);
 }else{
